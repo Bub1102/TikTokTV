@@ -1,14 +1,16 @@
-/* ES5 syntax and Chromium 47-compatible web APIs. No SDK, login or scraping. */
+/* ES5 syntax and Chromium 47-compatible web APIs. No SDK or login. Public page metadata is handled by the local service. */
 (function () {
   'use strict';
   var example = '6718335390845095173';
   var origin = 'https://www.tiktok.com';
   var key = 'tiktoktv-0.1-clips';
+  var handles = {}; handles[example] = 'scout2015';
+  var requestSerial = 0;
   var clips = [example], index = 0, mode = 'idle', frame = null, video = null;
   var playing = false, ready = false, timer = null, playerState = 'idle';
   var byId = function (id) { return document.getElementById(id); };
   var status = byId('status'), screen = byId('screen'), modal = byId('modal');
-  var buttons = ['play','prev','next','add','reload','diagnostic','remove'];
+  var buttons = ['play','prev','next','add','reload','direct','diagnostic','remove'];
   function parseId(value) {
     var match, clean = String(value || '').trim();
     if (/^[0-9]{15,22}$/.test(clean)) { return clean; }
@@ -18,12 +20,14 @@
   function restore() {
     try {
       var saved = JSON.parse(localStorage.getItem(key));
+      var savedHandles = JSON.parse(localStorage.getItem(key+'-handles'));
+      if (savedHandles && typeof savedHandles === 'object') { Object.keys(savedHandles).forEach(function (id) { if (/^[0-9]{15,22}$/.test(id) && /^[A-Za-z0-9_.]{1,40}$/.test(savedHandles[id])) { handles[id]=savedHandles[id]; } }); }
       if (Array.isArray(saved)) {
         clips = saved.filter(function (id) { return typeof id === 'string' && /^[0-9]{15,22}$/.test(id); }).slice(0,100);
       }
     } catch (err) { /* storage optional */ }
   }
-  function persist() { try { localStorage.setItem(key,JSON.stringify(clips)); } catch (err) {} }
+  function persist() { try { localStorage.setItem(key,JSON.stringify(clips)); localStorage.setItem(key+'-handles',JSON.stringify(handles)); } catch (err) {} }
   function message(value) { status.textContent = value; }
   function progress(value) { byId('bar').style.width = Math.max(0,Math.min(100,value || 0)) + '%'; }
   function update() {
@@ -33,7 +37,7 @@
   }
   function stopTimer() { if (timer !== null) { clearTimeout(timer); timer = null; } }
   function clearPlayer() {
-    stopTimer(); playing = false; ready = false; playerState = 'idle';
+    requestSerial++; stopTimer(); playing = false; ready = false; playerState = 'idle';
     if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
     frame = null; video = null; screen.innerHTML = ''; progress(0);
   }
@@ -90,21 +94,48 @@
     }
   });
   function toggle() {
-    if (mode === 'diagnostic' && video) {
+    if ((mode === 'diagnostic' || mode === 'direct') && video) {
       if (video.paused) { playLocal(); } else { video.pause(); }
-    } else if (mode !== 'clip' || playerState === 'timeout' || playerState === 'error') { loadClip(); }
+    } else if (mode === 'direct') { direct(); } else if (mode !== 'clip' || playerState === 'timeout' || playerState === 'error') { loadClip(); }
     else if (!ready) { send('play'); message('Warte auf TikTok-Player …'); }
     else { send(playing ? 'pause' : 'play'); }
   }
   function move(delta) {
     if (!clips.length) { openModal(); return; }
-    index = (index + delta + clips.length) % clips.length; loadClip();
+    index = (index + delta + clips.length) % clips.length; if(mode==='direct'){direct();}else{loadClip();}
   }
   function playLocal() {
     try {
       var response = video.play();
-      if (response && typeof response.catch === 'function') { response.catch(function () { if (mode === 'diagnostic') { message('MP4 konnte nicht gestartet werden.'); } }); }
+      if (response && typeof response.catch === 'function') { response.catch(function () { if (mode === 'diagnostic' || mode === 'direct') { message('MP4 konnte nicht gestartet werden.'); } }); }
     } catch (err) { message('MP4 konnte nicht gestartet werden.'); }
+  }
+  function direct() {
+    if (!clips.length || !handles[clips[index]]) { message('Für den Direkt-Test bitte einen vollständigen TikTok-Link hinzufügen.'); openModal(); return; }
+    clearPlayer(); mode='direct'; update();
+    var serial=requestSerial, xhr=new XMLHttpRequest();
+    message('Lokaler Dienst fragt TikTok an …');
+    function fail(text) { if (serial===requestSerial) { message(text); } }
+    xhr.onload=function () {
+      if (serial!==requestSerial) { return; }
+      var data;
+      try { data=JSON.parse(xhr.responseText); } catch (e) { fail('Antwort des TV-Dienstes ungültig.');return; }
+      if (!data || !data.url || xhr.status!==200) { fail(data && data.error || 'Direkt-Test fehlgeschlagen (HTTP '+xhr.status+').');return; }
+      video=document.createElement('video');video.loop=true;video.preload='auto';video.src=data.url;
+      video.setAttribute('playsinline','');
+      var current=video;
+      video.addEventListener('playing',function () { if(video!==current){return;} stopTimer();ready=true;playing=true;message('TikTok-Direktwiedergabe läuft.');update(); });
+      video.addEventListener('pause',function () { if(video!==current){return;} playing=false;message('Pausiert.');update(); });
+      video.addEventListener('timeupdate',function () { if(video===current && video.duration){progress(video.currentTime/video.duration*100);} });
+      video.addEventListener('error',function () { if(video!==current){return;} stopTimer();playing=false;message('Direkte Videoquelle nicht abspielbar (MP4 '+(video.error?video.error.code:'?')+').');update(); });
+      screen.appendChild(video);message('Öffentliche Videoquelle gefunden. Lade MP4 …');
+      timer=setTimeout(function () { if(serial===requestSerial && !ready){message('Videoquelle antwortet nicht. OK zum erneuten Start.');} },18000);
+      playLocal();
+    };
+    xhr.onerror=function () { fail('Lokaler TV-Dienst nicht erreichbar. Starte TizenBrew neu.'); };
+    xhr.ontimeout=function () { fail('Zeitüberschreitung beim lokalen TV-Dienst.'); };
+    try { xhr.open('GET','http://127.0.0.1:8098/resolve?id='+clips[index]+'&handle='+encodeURIComponent(handles[clips[index]]),true);xhr.timeout=16000;xhr.send(); }
+    catch (e) { fail('Lokaler TV-Dienst konnte nicht angesprochen werden.'); }
   }
   function diagnostic() {
     clearPlayer(); mode = 'diagnostic';
@@ -122,13 +153,16 @@
   function closeModal() { modal.hidden=true; byId('add').focus(); }
   byId('linkform').addEventListener('submit',function (event) {
     event.preventDefault();
-    var id = parseId(byId('link').value);
+    var input=byId('link').value;
+    var id = parseId(input);
     if (!id) { byId('validation').textContent='Ungültiger Link. Bitte vollständigen TikTok-Videolink oder Video-ID eingeben.'; byId('link').focus(); return; }
     var existing = clips.indexOf(id);
     if (existing < 0) {
       if (clips.length >= 100) { byId('validation').textContent='Maximal 100 Clips. Entferne zuerst einen Clip.'; return; }
       clips.push(id); index=clips.length-1; persist();
     } else { index=existing; }
+    var handle=/^https:\/\/(?:www\.|m\.)?tiktok\.com\/@([A-Za-z0-9_.]{1,40})\/video\//i.exec(input.trim());
+    if(handle){handles[id]=handle[1];persist();}
     closeModal(); loadClip(); byId('play').focus();
   });
   byId('play').onclick=toggle;
@@ -136,11 +170,12 @@
   byId('next').onclick=function () { move(1); };
   byId('add').onclick=openModal;
   byId('cancel').onclick=closeModal;
-  byId('reload').onclick=function () { if (mode === 'diagnostic') { diagnostic(); } else { loadClip(); } };
+  byId('reload').onclick=function () { if (mode === 'diagnostic') { diagnostic(); } else if (mode === 'direct') { direct(); } else { loadClip(); } };
+  byId('direct').onclick=direct;
   byId('diagnostic').onclick=diagnostic;
   byId('remove').onclick=function () {
     if (!clips.length) { message('Keine Clips zum Entfernen.'); return; }
-    clips.splice(index,1); index=Math.max(0,Math.min(index,clips.length-1)); persist(); placeholder(); message('Clip entfernt.');
+    delete handles[clips[index]]; clips.splice(index,1); index=Math.max(0,Math.min(index,clips.length-1)); persist(); placeholder(); message('Clip entfernt.');
   };
   document.addEventListener('keydown',function (event) {
     var code=event.keyCode || event.which, active=document.activeElement, current, order;

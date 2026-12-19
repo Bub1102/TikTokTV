@@ -1,4 +1,4 @@
-# TikTokTV 0.1.0
+# TikTokTV 0.2.0
 
 Unabhängige deutschsprachige TizenBrew-Test-App für Samsung Smart TVs, insbesondere UE43MU6179UXZG (2017, Tizen 3.0). Keine offizielle TikTok-App.
 
@@ -17,9 +17,17 @@ Unabhängige deutschsprachige TizenBrew-Test-App für Samsung Smart TVs, insbeso
 - Zurück im Eingabedialog oder Abbrechen: Dialog schließen. Außerhalb des Dialogs bleibt die Zurück-Taste unter Kontrolle von TizenBrew.
 - Gerätetest (MP4): lokales, fünf Sekunden langes synthetisches H.264-Testbild mit bewegten Farbbalken, ohne Ton. Wenn dies läuft, der TikTok-Player aber nicht, ist wahrscheinlich die externe Web-Wiedergabe das Problem (z.B. Browser, Netzwerk, CSP, Player-Unterstützung).
 
+## Experimenteller Direkt-Test (0.2.0)
+- TV-Dienst läuft nur auf 127.0.0.1:8098 und fragt beim expliziten Start die öffentliche TikTok-Videoseite einmal ab.
+- Wenn die Seite öffentliche Wiedergabemetadaten (`playAddr`) für genau dieses Video enthält, übergibt der Dienst die HTTPS-Adresse an den nativen HTML5-Videoplayer. Keine Anmeldedaten, keine Umgehung von Zugriffssperren, keine Weiterleitung, kein MP4-Proxy.
+- Das Beispielvideo ist bereits vorbereitet; bei anderen Clips ist ein vollständiger Videolink mit Nutzernamen nötig. IDs aus 0.1.0 ohne Nutzernamen müssen erneut als kompletter Link hinzugefügt werden.
+- TikTok kann keine Metadaten oder nur eine für den Fernseher unbrauchbare Quelle liefern. Dann zeigt die App den Fehler an. Das ist keine garantierte Wiedergabe.
+- `node tests/service.cjs` prüft die Dienstlogik mit simulierten Antworten. Reale TikTok-Anfrage und TV-Dienst-Integration sind noch nicht getestet.
+- Für den lokalen Dienst können ein Kaltstart des TVs und die Installation über eine feste Commit-SHA erforderlich sein.
+
 ## Technische Grenzen
 
-Der Host nutzt ES5, normale DOM-APIs und CSS Flexbox, kein modernes Framework. Samsung dokumentiert Chromium M47 für 2017/Tizen 3.0. Der eingebettete TikTok-Player ist dagegen aktueller Drittanbieter-Code und kann auf M47, in TizenBrew oder in einzelnen Regionen versagen. Das Beispielvideo kann ebenfalls nicht mehr verfügbar sein. Keine Browser- oder Sicherheitsumgehung. Kein Login, kein For-You-Feed, keine Suche, keine Kontoaktionen. Die App speichert ausschließlich die Video-IDs lokal im Browser, wenn localStorage verfügbar ist. Beim Laden eines Clips verbindet sich der TV direkt mit TikTok; deren Datenschutzbedingungen gelten dort.
+Der Host nutzt ES5, normale DOM-APIs und CSS Flexbox, kein modernes Framework. Samsung dokumentiert Chromium M47 für 2017/Tizen 3.0. Der eingebettete TikTok-Player ist dagegen aktueller Drittanbieter-Code und kann auf M47, in TizenBrew oder in einzelnen Regionen versagen. Das Beispielvideo kann ebenfalls nicht mehr verfügbar sein. Keine Browser- oder Sicherheitsumgehung. Kein Login, kein For-You-Feed, keine Suche, keine Kontoaktionen. Die App speichert Video-IDs und zugehörige öffentliche Nutzernamen lokal im Browser, wenn localStorage verfügbar ist. Beim Laden eines Clips verbindet sich der TV direkt mit TikTok; deren Datenschutzbedingungen gelten dort.
 
 ## Tests
 
