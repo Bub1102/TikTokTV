@@ -1,0 +1,11 @@
+{
+  "name": "tiktoktv",
+  "version": "0.1.0",
+  "description": "Unofficial remote-friendly public TikTok player compatibility test for TizenBrew",
+  "packageType": "app",
+  "appName": "TikTokTV",
+  "appPath": "app/index.html",
+  "keys": [],
+  "evaluateScriptOnDocumentStart": false,
+  "private": true
+}
