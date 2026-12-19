@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TikTokTV</title>
+<link rel="stylesheet" href="style-021.css">
+</head>
+<body>
+<header><div class="brand"><span class="mark">▸</span> TikTokTV</div><div class="version">Testversion 0.2.1</div></header>
+<main>
+<section class="left">
+<div class="eyebrow">ÖFFENTLICHE VIDEOS</div>
+<h1>Clips auf<br>dem großen<br>Bildschirm.</h1>
+<p>Füge einen TikTok-Link hinzu oder teste die Wiedergabe mit dem offiziellen Beispielvideo.</p>
+<div id="position" class="position"></div>
+<div id="status" role="status" aria-live="polite">Bereit zum Testen.</div>
+</section>
+<section class="stage" aria-label="Videoplayer">
+<div id="screen" class="screen"><div id="placeholder" class="placeholder"><span>▸</span><p>Wiedergabe starten</p></div></div>
+<div id="progress" class="progress"><div id="bar"></div></div>
+</section>
+<aside class="right" aria-label="Steuerung">
+<h2>Wiedergabe</h2>
+<button id="play" class="primary">▶ Starten</button>
+<button id="prev">↑ Vorheriger Clip</button>
+<button id="next">↓ Nächster Clip</button>
+<button id="add">＋ Link hinzufügen</button>
+<button id="reload">↻ Erneut laden</button>
+<button id="direct">Direkt-Test (Beta)</button>
+<button id="diagnostic">Gerätetest (MP4)</button>
+<button id="remove">Clip entfernen</button>
+<div class="hint">↑ ↓ Clip wechseln<br>← → Menü wählen<br>OK auswählen · Zurück schließen</div>
+</aside>
+</main>
+<footer><span>Unabhängige Test-App · kein TikTok-Login</span><span id="engine"></span></footer>
+<div id="modal" class="modal" hidden>
+<form id="linkform" class="dialog">
+<h2>Video hinzufügen</h2>
+<p>Gib einen vollständigen öffentlichen TikTok-Videolink oder die numerische Video-ID ein. Kurzlinks zuerst am Handy öffnen.</p>
+<label for="link">TikTok-Link oder ID</label>
+<input id="link" type="text" autocomplete="off" placeholder="https://www.tiktok.com/@…/video/…">
+<p id="validation" role="alert"></p>
+<div class="actions"><button id="save" type="submit" class="primary">Hinzufügen</button><button id="cancel" type="button">Abbrechen</button></div>
+</form>
+</div>
+<script src="app-021.js"></script>
+</body>
+</html>
